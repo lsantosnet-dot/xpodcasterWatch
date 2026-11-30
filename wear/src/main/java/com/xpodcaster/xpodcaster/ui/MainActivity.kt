@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.navigation.NavHostController
 import androidx.wear.compose.navigation.SwipeDismissableNavHost
 import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
@@ -118,15 +119,12 @@ private fun WearNavigation(
         composable("detail/{i}/{p}") { entry ->
             val i = entry.arguments?.getString("i")?.toIntOrNull() ?: return@composable
             val p = entry.arguments?.getString("p")?.toIntOrNull() ?: 0
-            DetailScreen(
-                app = app,
-                index = i,
-                startParagraph = p,
-                onListen = {
-                    app.speech.playFrom(i)
-                    nav.navigate("player") { popUpTo("list") }
-                },
-            )
+            ReadScreen(app, nav, index = i, startParagraph = p, passOnExit = false)
+        }
+        // Aberta pelo "Próxima notícia": sair dela conta como já passada.
+        composable("next/{i}") { entry ->
+            val i = entry.arguments?.getString("i")?.toIntOrNull() ?: return@composable
+            ReadScreen(app, nav, index = i, startParagraph = 0, passOnExit = true)
         }
         composable("player") {
             PlayerScreen(app = app)
@@ -141,4 +139,20 @@ private fun WearNavigation(
             )
         }
     }
+}
+
+@Composable
+private fun ReadScreen(app: WatchApp, nav: NavHostController, index: Int, startParagraph: Int, passOnExit: Boolean) {
+    DetailScreen(
+        app = app,
+        index = index,
+        startParagraph = startParagraph,
+        passOnExit = passOnExit,
+        onListen = {
+            app.speech.playFrom(index)
+            nav.navigate("player") { popUpTo("list") }
+        },
+        // Troca a tela atual pela próxima: voltar leva para a lista, não para a pulada.
+        onNext = { nav.navigate("next/${index + 1}") { popUpTo("list") } },
+    )
 }
